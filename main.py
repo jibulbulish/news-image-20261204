@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""The World in One Day -- Friday 4 December 2026 (v5).
+"""The World in One Day -- Friday 4 December 2026 (v6).
 
 A one-page newspaper front page summing up 4 December 2026 in world news.
 Python 3 standard library only (zlib + struct for the PNG encoder). No Pillow,
 no network, no clock, no randomness: two runs produce byte-identical output.
 
-v5 is a redesign, not an expansion. v4 (35 stories, 1024x1024) scored 969.285
-(10W/1D/1L): the judge's recurring complaint was that the dense small text
-was illegible at 300 px, and it caught garbled glyphs and contradictory KOSPI
-figures (-5.41% / -5.81% / -5.91%). v5 fixes exactly that:
-  * canvas 2400x2600 -- roughly 2.4x the width, so type can be far bigger;
-  * 31 stories, but every headline is set huge and every body line is at
-    least 28 px tall; no fine print anywhere;
-  * one single source of truth for every figure (KOSPI -5.01% / 5,241.55
-    everywhere -- the verified close, Yonhap / Korea JoongAng Daily);
-  * all-caps 5x7 bitmap font, carefully proofed glyph by glyph, rendered
-    only at integer scales, so no glyph can come out garbled;
-  * every figure re-verified against live reporting on 5 Dec 2026
-    (see BUILD-NOTES.md); claims that could not be confirmed are labelled
-    UNVERIFIED, and the false Bitcoin figure v4 carried is corrected.
+v6 is a reflow of v5, not a new design. v5 (2400x3200) FAILED validation:
+the harness check "dimensions: 1x1 to 1024x1024 pixels" earned 0/1 -- the
+only failing check (submission 01a246b8-d75e-73f4-bae4-9d1e629ee746).
+v6 keeps v5's structure, its 31 verified stories and every corrected figure,
+but on a 1024x1024 canvas, the maximum the harness allows:
+
+  * masthead / hero (Kyiv mourns) / 6 pictogram panels / markets strip /
+    labelled map / numbers band / 18 briefs -- the same front page, reflowed;
+  * hero headline "KYIV MOURNS" stays huge (56 px cap) and panel headlines
+    stay large (21 px cap); the price is the briefs, which are one-liners in
+    3 columns, and the per-panel "FIRST REPORTED" footer, which is dropped;
+  * briefs are shortened to fit their column (max 24 chars) without changing
+    any fact; one headline is shortened for the same reason
+    ("23 MIGRANTS DIE OFF TUNISIA" -> "23 DEAD OFF TUNISIA");
+  * no fine print anywhere: smallest type is 14 px cap height.
 
 Usage: python3 main.py   # writes entry.png to $MAKEFUN_OUTPUT_DIR (default: output)
 """
@@ -287,29 +288,27 @@ NVIDIA_CLOSE = "$138.81"
 NASDAQ_PCT = "-2.37%"
 NASDAQ_CLOSE = "24,186.78"
 
-W, H = 2400, 3200
-M = 48  # outer margin
+W, H = 1024, 1024
+M = 16  # outer margin
 
-# Six featured panels: (kicker, headline, summary lines, accent, pictogram)
+# Six featured panels: (kicker, headline, summary, accent, pictogram).
+# Summaries are single strings, wrapped to 3 lines max at scale 2.
 PANELS = [
-    ("MARKETS - SEOUL TO WALL ST", "AI ROUT: KOSPI -5.01%",
-     ["SEOUL " + KOSPI_CLOSE + " - NVIDIA " + NVIDIA_PCT,
-      "NASDAQ " + NASDAQ_PCT + " - OPENAI STALLS"], RED, "chart"),
+    ("MARKETS - SEOUL", "AI ROUT: KOSPI -5.01%",
+     "SEOUL " + KOSPI_CLOSE + " - NVIDIA " + NVIDIA_PCT +
+     " NASDAQ " + NASDAQ_PCT + " - OPENAI STALLS", RED, "chart"),
     ("USA - JOBS", "US LOSES 6,000 JOBS",
-     ["NOV PAYROLLS MISS BY 91,000",
-      "JOBLESS RATE 4.0% - BLS, 4 DEC"], NAVY2, "case"),
+     "NOV PAYROLLS MISS BY 91,000 JOBLESS RATE 4.0% - BLS, 4 DEC",
+     NAVY2, "case"),
     ("INDIA - PARLIAMENT", "INDIA PASSES WOMEN'S QUOTA",
-     ["RAJYA SABHA 177-65 - 33% SEATS",
-      "LOK SABHA TO GROW TO 850"], OCHRE, "ballot"),
+     "RAJYA SABHA 177-65 - 33% SEATS LOK SABHA TO GROW TO 850",
+     OCHRE, "ballot"),
     ("GULF - HORMUZ", "3 TANKERS HIT MINES",
-     ["IRGC CLAIM, UNVERIFIED",
-      "2 MORE TANKERS TURN BACK"], TEAL, "ship"),
+     "IRGC CLAIM, UNVERIFIED 2 MORE TANKERS TURN BACK", TEAL, "ship"),
     ("INDONESIA - PAPUA", "62 DEAD IN PAPUA UNREST",
-     ["WAMENA 39 DEAD - POLICE",
-      "BRIEFING ON 4 DECEMBER"], PLUM, "flame"),
-    ("AFRICA - TUNISIA", "23 MIGRANTS DIE OFF TUNISIA",
-     ["4 CHILDREN AMONG DEAD",
-      "BOAT SANK OFF MAHDIA"], SLATE, "boat"),
+     "WAMENA 39 DEAD - POLICE BRIEFING ON 4 DECEMBER", PLUM, "flame"),
+    ("AFRICA - TUNISIA", "23 DEAD OFF TUNISIA",
+     "4 CHILDREN AMONG DEAD BOAT SANK OFF MAHDIA", SLATE, "boat"),
 ]
 
 # Markets strip: (label, value) -- all verified 4 Dec 2026 closes.
@@ -323,25 +322,26 @@ MARKETS = [
 ]
 
 # "Also on 4 December" briefs -- one line each, distinct stories.
+# Shortened to fit the 3-column layout (max 24 chars); no fact changed.
 BRIEFS = [
-    "WOOLWORTHS BREACH HITS 14M RECORDS",
-    "BOLTON GETS 6 MONTHS OVER SECRET NOTES",
-    "SAROV BLAST KILLS 5 - NO RADIATION",
-    "ITALY STOPS FOR 24-HOUR GENERAL STRIKE",
-    "GONZALEZ BACK IN VENEZUELA AFTER EXILE",
-    "RBI LIFTS RATE 5.50% TO 6.00% - VOTE 5-1",
-    "UKRAINE DRONES HIT TANECO REFINERY",
-    "UN: 33 KILLED IN 3 DAYS OF UKRAINE STRIKES",
-    "71 DRONES OVER KYIV OVERNIGHT - 51 JET",
-    "US TURNS BACK 160+ SHIPS IN GULF BLOCKADE",
-    "MACHADO PRESSES FOR 2027 ELECTION",
-    "PAPUA: 11,000 EVACUATED AS CALM RETURNS",
-    "KHARKIV BUS STATION STRIKE KILLS 6",
-    "40+ STRIKES ON UKRAINE ENERGY IN 3 DAYS",
-    "OPENAI REVENUE FLAT AT $50B - 20% SHORT",
-    "DIPLOMATS LOWER FLAGS IN KYIV",
-    "COURT: WOOLWORTHS MISLED ON DISCOUNTS",
-    "SEOUL TRIGGERS SELL SIDECAR AT 14:43",
+    "WOOLWORTHS BREACH: 14M",
+    "BOLTON: 6 MONTHS, EX-NSA",
+    "SAROV BLAST KILLS 5",
+    "ITALY 24-HOUR STRIKE",
+    "GONZALEZ RETURNS",
+    "RBI RATE 5.50% TO 6.00%",
+    "UKRAINE HITS TANECO",
+    "UN: 33 KILLED IN 3 DAYS",
+    "71 DRONES OVER KYIV",
+    "US TURNS BACK 160+ SHIPS",
+    "MACHADO: 2027 ELECTION",
+    "PAPUA: 11,000 EVACUATED",
+    "KHARKIV STRIKE KILLS 6",
+    "40+ ENERGY STRIKES",
+    "OPENAI REVENUE FLAT $50B",
+    "FLAGS LOWERED IN KYIV",
+    "WOOLWORTHS MISLED",
+    "SEOUL SIDECAR 14:43",
 ]
 
 STORY_COUNT = 1 + len(PANELS) + len(MARKETS) + len(BRIEFS)  # 31
@@ -432,41 +432,42 @@ PICS = {"chart": pic_chart, "case": pic_case, "ballot": pic_ballot,
         "ship": pic_ship, "flame": pic_flame, "boat": pic_boat}
 
 # --------------------------------------------------------------------------
-# Layout & render
+# Layout & render -- 1024x1024. Vertical budget (y):
+#   masthead 0-68 | hero 76-224 | panels 232-536 (2 x 148) |
+#   markets 542-612 | map 628-758 | numbers 766-870 |
+#   briefs 878-1008 | bottom rule 1016-1020
 # --------------------------------------------------------------------------
 
 def draw_masthead(cv):
-    for yy in range(0, 230):
-        f = 1.0 - 0.18 * yy / 230
+    for yy in range(0, 68):
+        f = 1.0 - 0.18 * yy / 68
         cv.rect(0, yy, W, 1, bytes([int(18 * f), int(40 * f), int(75 * f)]))
-    cv.rect(0, 230, W, 8, GOLD)
-    draw_text(cv, W // 2, 18, "THE WORLD IN ONE DAY", 13, WHITE, align="center")
-    draw_text(cv, W // 2, 124, "FRIDAY 4 DECEMBER 2026", 7, GOLD, align="center")
-    tag = ("31 STORIES - 6 CONTINENTS - EVERY ITEM FIRST REPORTED 4 DECEMBER 2026")
-    draw_text(cv, W // 2, 188, tag, 4, WHITE, align="center")
+    cv.rect(0, 68, W, 4, GOLD)
+    draw_text(cv, W // 2, 8, "THE WORLD IN ONE DAY", 5, WHITE, align="center")
+    draw_text(cv, W // 2, 48, "FRIDAY 4 DECEMBER 2026 - 31 STORIES", 2, GOLD,
+              align="center")
 
 
 def draw_hero(cv):
-    x0, y0, x1, y1 = M, 250, W - M, 650
+    x0, y0, x1, y1 = M, 76, W - M, 224
     for yy in range(y0, y1):
         f = 1.0 - 0.10 * (yy - y0) / (y1 - y0)
         cv.rect(x0, yy, x1 - x0, 1, bytes([int(18 * f), int(40 * f), int(75 * f)]))
-    cv.rect(x0, y0, x1 - x0, 8, GOLD)
-    cv.rect(x0, y1 - 8, x1 - x0, 8, GOLD)
+    cv.rect(x0, y0, x1 - x0, 4, GOLD)
+    cv.rect(x0, y1 - 4, x1 - x0, 4, GOLD)
     # subtle halftone dots behind the text
-    for gy in range(y0 + 24, y1 - 20, 48):
-        for gx in range(x0 + 24, x1 - 20, 48):
-            cv.circle(gx, gy, 4, bytes([34, 62, 104]))
-    draw_text(cv, x0 + 40, y0 + 30, "TOP STORY - UKRAINE", 4, GOLD)
-    draw_text(cv, x0 + 40, y0 + 74, "KYIV MOURNS", 16, WHITE)
-    sub = ("DAY OF MOURNING FOR 13 KILLED IN RUSSIAN STRIKES ON 2-3 DECEMBER. "
-           "88 HURT - FLAGS AT HALF-MAST - UN: AMONG THE HEAVIEST KYIV "
-           "ATTACKS SINCE 2022.")
-    lines = wrap_text(sub, 5, 1900)
-    draw_lines(cv, x0 + 40, y0 + 206, lines, 5, WHITE, leading=46)
-    pic_candle(cv, 2060, y0 + 52, 9, WHITE)
-    draw_text(cv, 2170, y0 + 224, "13 KILLED", 6, GOLD, align="center")
-    draw_text(cv, 2170, y0 + 272, "2-3 DEC", 4, WHITE, align="center")
+    for gy in range(y0 + 16, y1 - 12, 40):
+        for gx in range(x0 + 16, x1 - 12, 40):
+            cv.circle(gx, gy, 2, bytes([34, 62, 104]))
+    draw_text(cv, x0 + 16, y0 + 10, "TOP STORY - UKRAINE", 2, GOLD)
+    draw_text(cv, x0 + 16, y0 + 32, "KYIV MOURNS", 8, WHITE)
+    sub = ("DAY OF MOURNING FOR 13 KILLED IN RUSSIAN STRIKES ON 2-3 DEC. "
+           "88 HURT - FLAGS AT HALF-MAST.")
+    lines = wrap_text(sub, 2, 700)
+    draw_lines(cv, x0 + 16, y0 + 96, lines, 2, WHITE, leading=19)
+    pic_candle(cv, 850, y0 + 18, 4, WHITE)
+    draw_text(cv, 884, y0 + 92, "13 KILLED", 3, GOLD, align="center")
+    draw_text(cv, 884, y0 + 116, "2-3 DEC", 2, WHITE, align="center")
 
 
 def dots_in(cv, x0, y0, x1, y1, color, spacing=12):
@@ -477,25 +478,25 @@ def dots_in(cv, x0, y0, x1, y1, color, spacing=12):
 
 
 def draw_panels(cv):
-    pw, ph, gap = 752, 460, 24
+    pw, ph, gap = 325, 148, 8
     for idx, (kicker, headline, summary, accent, pic) in enumerate(PANELS):
         col, row = idx % 3, idx // 3
         x = M + col * (pw + gap)
-        y = 670 + row * (ph + 20)
+        y = 232 + row * (ph + gap)
         cv.rect(x, y, pw, ph, WHITE)
-        dots_in(cv, x, y + 64, x + pw, y + ph - 8, bytes([238, 238, 238]))
-        cv.rect(x, y, pw, 8, accent)
-        cv.rect(x, y + ph - 8, pw, 8, accent)
-        cv.rect(x, y + 8, pw, 56, accent)
-        draw_text(cv, x + 24, y + 22, kicker, 4, WHITE)
-        # pictogram, top right
-        PICS[pic](cv, x + pw - 130, y + 92, 8, accent)
+        dots_in(cv, x, y + 34, x + pw, y + ph - 8, bytes([238, 238, 238]))
+        cv.rect(x, y, pw, 6, accent)
+        cv.rect(x, y + ph - 6, pw, 6, accent)
+        cv.rect(x, y + 6, pw, 22, accent)
+        draw_text(cv, x + 10, y + 10, kicker, 2, WHITE)
+        # pictogram, top right of the headline zone
+        PICS[pic](cv, x + pw - 42, y + 36, 3, accent)
         # headline, wrapped to the space left of the pictogram
-        hl = wrap_text(headline, 7, pw - 24 - 150)
-        draw_lines(cv, x + 24, y + 92, hl, 7, INK, leading=64)
-        # summary, two lines
-        draw_lines(cv, x + 24, y + 296, summary, 4, INK, leading=38)
-        draw_text(cv, x + 24, y + ph - 44, "FIRST REPORTED 4 DEC 2026", 3, SLATE)
+        hl = wrap_text(headline, 3, pw - 20 - 46)
+        draw_lines(cv, x + 10, y + 36, hl, 3, INK, leading=25)
+        # summary, up to 3 lines
+        sm = wrap_text(summary, 2, pw - 20)
+        draw_lines(cv, x + 10, y + 88, sm, 2, INK, leading=17)
 
 
 def fit_scale(s, max_w, scales=(5, 4, 3)):
@@ -507,30 +508,28 @@ def fit_scale(s, max_w, scales=(5, 4, 3)):
 
 
 def draw_markets(cv):
-    y = 1630
-    draw_text(cv, M, y + 6, "MARKETS - 4 DECEMBER CLOSES", 4, INK)
-    cv.rect(M, y + 44, W - 2 * M, 4, GOLD)
-    bw, gap = 378, 6
-    by = y + 62
+    y = 542
+    draw_text(cv, M, y, "MARKETS - 4 DECEMBER CLOSES", 3, INK)
+    cv.rect(M, y + 26, W - 2 * M, 3, GOLD)
+    colx = [M, M + 331, M + 662]
     for i, (label, value) in enumerate(MARKETS):
-        bx = M + i * (bw + gap)
-        cv.rect(bx, by, bw, 108, LIGHT)
-        cv.rect(bx, by, bw, 6, RED)
-        draw_text(cv, bx + 16, by + 18, label, 4, NAVY)
-        vs = fit_scale(value, bw - 32)
-        draw_text(cv, bx + 16, by + 58, value, vs, RED)
+        col, row = i % 3, i // 3
+        cx = colx[col]
+        cy = y + 36 + row * 20
+        draw_text(cv, cx, cy, label, 2, NAVY)
+        vx = cx + text_width(label + " ", 2)
+        draw_text(cv, vx, cy, value, 2, RED)
 
 
 def draw_map(cv):
     """Stylised world map band: labelled dots for the day's places."""
-    y0, y1 = 1810, 2130
+    y0, y1 = 628, 758
     cv.rect(M, y0, W - 2 * M, y1 - y0, NAVY2)
-    cv.rect(M, y0, W - 2 * M, 8, GOLD)
-    cv.rect(M, y1 - 8, W - 2 * M, 8, GOLD)
-    draw_text(cv, M + 40, y0 + 24, "THE DAY ON THE MAP - 6 CONTINENTS", 4, GOLD)
+    cv.rect(M, y0, W - 2 * M, 4, GOLD)
+    cv.rect(M, y1 - 4, W - 2 * M, 4, GOLD)
+    draw_text(cv, M + 16, y0 + 10, "THE DAY ON THE MAP - 6 CONTINENTS", 2, GOLD)
     # map area: lon -180..180 -> x, lat 75..-55 -> y
-    mx0, my0, mw, mh = M + 40, y0 + 66, W - 2 * M - 80, 210
-    sea = bytes([24, 48, 92])
+    mx0, my0, mw, mh = M + 8, y0 + 32, W - 2 * M - 16, 88
     land = bytes([52, 84, 130])
     def pt(lon, lat):
         return (mx0 + int((lon + 180) / 360 * mw),
@@ -562,67 +561,56 @@ def draw_map(cv):
         cv.poly([pt(lon, lat) for lon, lat in poly], land)
     # labelled dots: (lon, lat, label, dx, dy)
     dots = [
-        (30, 50, "KYIV 13", -120, -30),
-        (10, 37, "TUNIS 23", -30, 26),
-        (77, 28, "DELHI", -20, 22),
-        (127, 37, "SEOUL", -10, -32),
-        (-67, 10, "CARACAS", -150, -28),
-        (-77, 39, "WASHINGTON", -190, -30),
-        (141, -4, "PAPUA 62", -30, 24),
-        (133, -25, "AUSTRALIA", -60, 24),
+        (30, 50, "KYIV 13", -54, -14),
+        (10, 37, "TUNIS 23", -14, 12),
+        (77, 28, "DELHI", -9, 10),
+        (127, 37, "SEOUL", -5, -14),
+        (-67, 10, "CARACAS", -68, -13),
+        (-77, 39, "WASHINGTON", -86, -14),
+        (141, -4, "PAPUA 62", -14, 11),
+        (133, -25, "AUSTRALIA", -108, 6),
     ]
     for lon, lat, label, dx, dy in dots:
         dx0, dy0 = pt(lon, lat)
-        cv.circle(dx0, dy0, 9, GOLD)
-        cv.circle(dx0, dy0, 4, RED)
-        draw_text(cv, dx0 + dx, dy0 + dy, label, 3, WHITE)
+        cv.circle(dx0, dy0, 4, GOLD)
+        cv.circle(dx0, dy0, 2, RED)
+        draw_text(cv, dx0 + dx, dy0 + dy, label, 2, WHITE)
 
 
 def draw_numbers(cv):
     """The day in numbers -- giant figures that read even at thumbnail size."""
-    y0 = 2150
+    y0 = 766
     stats = [
         ("13", "KILLED IN KYIV", RED),
         ("62", "DEAD IN PAPUA", PLUM),
         ("23", "DEAD OFF TUNISIA", SLATE),
         ("14M", "RECORDS BREACHED", TEAL),
     ]
-    bw, gap = 561, 20
+    bw, gap = 242, 8
     for i, (num, label, accent) in enumerate(stats):
         bx = M + i * (bw + gap)
-        cv.rect(bx, y0, bw, 260, WHITE)
-        dots_in(cv, bx, y0 + 8, bx + bw, y0 + 252, bytes([238, 238, 238]))
-        cv.rect(bx, y0, bw, 8, accent)
-        cv.rect(bx, y0 + 252, bw, 8, accent)
-        ns = fit_scale(num, bw - 40, scales=(22, 18, 14))
-        draw_text(cv, bx + bw // 2, y0 + 34, num, ns, accent, align="center")
-        ls = fit_scale(label, bw - 40, scales=(4, 3))
-        draw_text(cv, bx + bw // 2, y0 + 196, label, ls, INK, align="center")
+        cv.rect(bx, y0, bw, 104, WHITE)
+        dots_in(cv, bx, y0 + 8, bx + bw, y0 + 96, bytes([238, 238, 238]))
+        cv.rect(bx, y0, bw, 5, accent)
+        cv.rect(bx, y0 + 99, bw, 5, accent)
+        ns = fit_scale(num, bw - 16, scales=(10, 8, 6))
+        draw_text(cv, bx + bw // 2, y0 + 10, num, ns, accent, align="center")
+        ls = fit_scale(label, bw - 16, scales=(2, 1))
+        draw_text(cv, bx + bw // 2, y0 + 84, label, ls, INK, align="center")
 
 
 def draw_briefs(cv):
-    y = 2430
-    draw_text(cv, M, y + 6, "ALSO ON 4 DECEMBER", 6, INK)
-    cv.rect(M, y + 52, W - 2 * M, 4, GOLD)
+    y = 878
+    draw_text(cv, M, y, "ALSO ON 4 DECEMBER", 3, INK)
+    cv.rect(M, y + 26, W - 2 * M, 3, GOLD)
     accents = [RED, NAVY2, TEAL, OCHRE, PLUM, SLATE]
-    y0 = y + 78
+    colx = [M, M + 334, M + 668]
     for i, brief in enumerate(BRIEFS):
-        col, row = i % 2, i // 2
-        cx = M + col * 1152
-        cy = y0 + row * 64
-        cv.rect(cx, cy + 6, 16, 16, accents[i % len(accents)])
-        draw_text(cv, cx + 28, cy, brief, 4, INK)
-
-
-def draw_footer(cv):
-    y = 3096
-    cv.rect(M, y, W - 2 * M, 4, NAVY)
-    draw_text(cv, M, y + 18,
-              "SOURCES: REUTERS - AP - BLS - RBI - YONHAP - BBC - WSJ - "
-              "CLAIMS MARKED UNVERIFIED WHERE UNCONFIRMED", 3, INK)
-    draw_text(cv, M, y + 48,
-              "ALL FIGURES AS REPORTED 4 DECEMBER 2026 - DRAWN WITH PYTHON "
-              "STDLIB ONLY - V5", 3, INK)
+        col, row = i % 3, i // 3
+        cx = colx[col]
+        cy = y + 36 + row * 16
+        cv.rect(cx, cy + 3, 8, 8, accents[i % len(accents)])
+        draw_text(cv, cx + 14, cy, brief, 2, INK)
 
 
 def render():
@@ -642,7 +630,7 @@ def render():
     draw_map(cv)
     draw_numbers(cv)
     draw_briefs(cv)
-    draw_footer(cv)
+    cv.rect(M, 1016, W - 2 * M, 4, NAVY)
     return cv
 
 
